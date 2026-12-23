@@ -1,4 +1,3 @@
-
 -- NVB GALAXY | V.BAO
 -- Delta Executor
 
@@ -223,7 +222,7 @@ make("TextLabel",bg,{
 -- YOUR SCRIPT
 
 local function runMyScript()
-    -- loadstring(game:HttpGet("https://raw.githubusercontent.com/hieuhieu989/hieuhieu-script/refs/heads/main/main.bld.txt"))()
+    --loadstring(game:HttpGet("https://raw.githubusercontent.com/hieuhieu989/hieuhieu-script/refs/heads/main/main.bld.txt"))()
     print("NVB SCRIPT STARTED")
 end
 
@@ -257,4 +256,3 @@ button.MouseButton1Click:Connect(function()
 end)
 
 print("NVB GALAXY READY")
-
