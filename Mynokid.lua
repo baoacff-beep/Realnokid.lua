@@ -221,7 +221,7 @@ make("TextLabel",bg,{
 
 -- YOUR SCRIPT
 
-local function runMyScript()loadstring(game:HttpGet("https://raw.githubusercontent.com/hieuhieu989/hieuhieu-script/refs/heads/main/main.bld.txt"))()
+local function runMyScript()loadstring(game:HttpGet("https://robloxscriptbest.com/script/loader.php?script=dynamic"))()
     print("NVB SCRIPT STARTED")
 end
 
