@@ -1,428 +1,703 @@
 do
-  ply = game.Players
-  plr = ply.LocalPlayer
-  Root = plr.Character.HumanoidRootPart
-  replicated = game:GetService("ReplicatedStorage")
-  Lv = game.Players.LocalPlayer.Data.Level.Value
-  TeleportService = game:GetService("TeleportService")
-  TW = game:GetService("TweenService")
-  Lighting = game:GetService("Lighting")
-  Enemies = workspace.Enemies
-  vim1 = game:GetService("VirtualInputManager")
-  vim2 = game:GetService("VirtualUser")
-  TeamSelf = plr.Team
-  RunSer = game:GetService("RunService")
-  Stats = game:GetService("Stats")
-  Energy = plr.Character.Energy.Value
-  BringConnections = {}
-  BossList = {}
-  MaterialList = {}
-  NPCList = {}
-  shouldTween = false
-  SoulGuitar = false
-  KenTest = true
-  debug = false
-  Brazier1 = false
-  Brazier2 = false
-  Brazier3 = false
-  Sec = 0.1
-  ClickState = 0
-  Num_self = 25
+	local g = getgenv()
+	if type(g.__BF_Shutdown) == "function" then
+		pcall(g.__BF_Shutdown)
+	end
+	local realEnv = (getfenv and getfenv(1)) or _G
+	local realTask = task
+	local rt = { alive = true, ui = {}, conns = {}, threads = setmetatable({}, { __mode = "k" }), main = coroutine.running() }
+	g.__BF_RT = rt
+	function rt.track(c)
+		if c then
+			rt.conns[#rt.conns + 1] = c
+		end
+		return c
+	end
+	g.__BF_Track = rt.track
+	local STALE = {
+		"BananaCatMainLoop", "__DSAuraRunning", "__SeaEventDSAuraRunning", "__KillAuraRaidRunning",
+		"LoadScript", "LoadScriptJob", "LoadScriptAt", "__BF_LOADED", "__BF_RESULT", "ToshiroXzkHub", "QuestTrainer",
+		"QuestHunterDragon", "QuestDraco", "KilledTerroshark", "DesIdk", "DesIdk2", "DaBringMob", "KillMobRaid",
+		"GoCollectChest", "PathSeaBeast", "PathTerrorshark", "PathSpinBoat", "AimPos", "noclip",
+		"BuddhaRemoteHold", "Sky3Climbing", "FarmingTabActive", "DodgeSkillMobActive", "DodgeCakePrinceMob",
+		"RepairShipHoldUntil", "ReadyToDodge", "Doding", "__BF_TELEPORTING",
+	}
+	local function destroyGuis()
+		local names = { RedzFarmSwitch = true, ToshiroXzkHubStatusUI = true, BananaCatStatusUI = true, ToshiroXzkDiscordCard = true, SB_UI = true, ScreenGuiFly = true, SCGUI = true }
+		local parents = {}
+		pcall(function() parents[#parents + 1] = game:GetService("CoreGui") end)
+		pcall(function() parents[#parents + 1] = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui") end)
+		pcall(function() if gethui then parents[#parents + 1] = gethui() end end)
+		for _, p in ipairs(parents) do
+			pcall(function()
+				for _, c in ipairs(p:GetChildren()) do
+					if names[c.Name] then
+						c:Destroy()
+					end
+				end
+			end)
+		end
+	end
+	local function shutdown()
+		if not rt.alive then
+			return
+		end
+		rt.alive = false
+		if g.__BF_Shutdown == shutdown then
+			g.__BF_Shutdown = nil
+		end
+		if g.__BF_RT == rt then
+			g.__BF_RT = nil
+		end
+		for _, k in ipairs({ "TweenBoat", "TweenBoatBack", "TweenBoatToFrozen" }) do
+			pcall(function()
+				if g[k] then
+					g[k]:Pause()
+					g[k]:Cancel()
+				end
+				g[k] = nil
+			end)
+		end
+		pcall(function() g.BoatTween.Reset() end)
+		pcall(function() g.TweenManager.CancelTweenOnly() end)
+		pcall(function()
+			if getgenv().__BaconBringRelease then getgenv().__BaconBringRelease() end
+		end)
+		for _, c in ipairs(rt.conns) do
+			pcall(function() c:Disconnect() end)
+		end
+		rt.conns = {}
+		for _, k in ipairs({ "__BF_MainConn", "__NOCLIP_STEPPED" }) do
+			pcall(function()
+				if g[k] then
+					g[k]:Disconnect()
+				end
+				g[k] = nil
+			end)
+		end
+		for _, k in ipairs(STALE) do
+			g[k] = nil
+			pcall(function() realEnv[k] = nil end)
+		end
+		pcall(function()
+			local lp = game:GetService("Players").LocalPlayer
+			local char = lp.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hrp then
+				local ff = hrp:FindFirstChild("FloatForce")
+				if ff then ff:Destroy() end
+				hrp.Anchored = false
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				hrp.AssemblyAngularVelocity = Vector3.zero
+				pcall(function() game:GetService("CollectionService"):RemoveTag(hrp, "Teleporting") end)
+			end
+			if hum then
+				hum.PlatformStand = false
+			end
+			if char then
+				for _, p in ipairs(char:GetDescendants()) do
+					if p:IsA("BasePart") then
+						p.CanCollide = true
+					end
+				end
+			end
+			local ww = workspace:FindFirstChild("WaterWalk")
+			if ww then ww:Destroy() end
+		end)
+		pcall(function() game:GetService("RunService"):Set3dRenderingEnabled(true) end)
+		pcall(function() if cleardrawcache then cleardrawcache() end end)
+		pcall(function()
+			local L = rt.ui.Library
+			if L then
+				if type(L.Unload) == "function" then
+					L:Unload()
+				elseif type(L.Destroy) == "function" then
+					L:Destroy()
+				end
+			end
+		end)
+		pcall(function() if rt.ui.Gui then rt.ui.Gui:Destroy() end end)
+		destroyGuis()
+		local me = coroutine.running()
+		for th in pairs(rt.threads) do
+			if th ~= me then
+				pcall(realTask.cancel, th)
+			end
+		end
+		if rt.main and rt.main ~= me then
+			pcall(realTask.cancel, rt.main)
+		end
+	end
+	rt.shutdown = shutdown
+	g.__BF_Shutdown = shutdown
+	if setfenv then
+		local function wrap(f, ...)
+			if type(f) ~= "function" then
+				return f, ...
+			end
+			return function(...)
+				if rt.alive then
+					return f(...)
+				end
+			end, ...
+		end
+		local function track(th)
+			if type(th) == "thread" then
+				rt.threads[th] = true
+			end
+			return th
+		end
+		local shimTask = setmetatable({
+			spawn = function(f, ...) if not rt.alive then return end return track(realTask.spawn(wrap(f, ...))) end,
+			defer = function(f, ...) if not rt.alive then return end return track(realTask.defer(wrap(f, ...))) end,
+			delay = function(t, f, ...) if not rt.alive then return end return track(realTask.delay(t, wrap(f, ...))) end,
+		}, { __index = realTask })
+		local function legacySpawn(f, ...)
+			if not rt.alive then return end
+			return track(realTask.delay(0, wrap(f, ...)))
+		end
+		local shim = setmetatable({
+			task = shimTask,
+			spawn = legacySpawn,
+			delay = shimTask.delay,
+		}, { __index = realEnv, __newindex = realEnv })
+		setfenv(1, shim)
+	else
+		warn("[BF] executor khong co setfenv: logic cu co the khong dung het khi xoa UI")
+	end
 end
-
-repeat local start = plr.PlayerGui:WaitForChild("Main"):WaitForChild("Loading") and game:IsLoaded() wait() until start
-World1 = game.PlaceId == 2753915549 or game.PlaceId == 85211729168715
-World2 = game.PlaceId == 4442272183 or game.PlaceId == 79091703265657
-World3 = game.PlaceId == 7449423635 or game.PlaceId == 100117331123089
-Marines = function() replicated.Remotes.CommF_:InvokeServer("SetTeam","Marines") end
-Pirates = function() replicated.Remotes.CommF_:InvokeServer("SetTeam","Pirates") end
-if World1 then BossList = {"The Gorilla King","Bobby","The Saw","Yeti","Mob Leader","Vice Admiral","Saber Expert","Warden","Chief Warden","Swan","Magma Admiral","Fishman Lord","Wysper","Thunder God","Cyborg","Ice Admiral","Greybeard"}
-elseif World2 then BossList = {"Diamond","Jeremy","Orbitus","Don Swan","Smoke Admiral","Awakened Ice Admiral","Tide Keeper","Darkbeard","Cursed Captain","Order"}
-elseif World3 then BossList = {"Stone","Hydra Leader","Kilo Admiral","Captain Elephant","Beautiful Pirate","Cake Queen","Dough King","Longma","Soul Reaper","rip_indra True Form","Tyrant of the Skies"}
+repeat
+	wait()
+until game:IsLoaded() and game.Players.LocalPlayer
+LPH_ATTRIBUTES = LPH_ATTRIBUTES or function(...)
+	return ...
 end
-if World1 then MaterialList = {"Leather + Scrap Metal", "Angel Wings", "Magma Ore", "Fish Tail"}
-elseif World2 then MaterialList = {"Leather + Scrap Metal", "Radioactive Material", "Ectoplasm", "Mystic Droplet", "Magma Ore", "Vampire Fang"}
-elseif World3 then MaterialList = {"Scrap Metal", "Demonic Wisp", "Conjured Cocoa", "Dragon Scale", "Gunpowder", "Fish Tail", "Mini Tusk"}
+VM = VM or function(...)
+	return ...
 end
-local DungeonTables = {"Flame","Ice","Quake","Light","Dark","String","Rumble","Magma","Human: Buddha","Sand","Bird: Phoenix","Dough"}
-local RenMon = {"Snow Lurker","Arctic Warrior","Hidden Key","Awakened Ice Admiral"}
-local CursedTables = {["Mob"] = "Mythological Pirate",["Mob2"] = "Cursed Skeleton","Hell's Messenger",["Mob3"] = "Cursed Skeleton","Heaven's Guardian"}
-local Past = {"Part","SpawnLocation","Terrain","WedgePart","MeshPart"}
-local BartMon = {"Swan Pirate","Jeremy"}
-local CitizenTable = {"Forest Pirate","Captain Elephant"}
-local Human_v3_Mob = {"Fajita","Jeremy","Diamond"}
-local AllBoats = {"Beast Hunter","Lantern","Guardian","Grand Brigade","Dinghy","Sloop","The Sentinel"}
-local mastery1 = {"Cookie Crafter"}
-local mastery2 = {"Reborn Skeleton"}
-local PosMsList = {["Pirate Millionaire"] = CFrame.new(-712.8272705078125, 98.5770492553711, 5711.9541015625),["Pistol Billionaire"] = CFrame.new(-723.4331665039062, 147.42906188964844, 5931.9931640625),["Dragon Crew Warrior"] = CFrame.new(7021.50439453125, 55.76270294189453, -730.1290893554688),["Dragon Crew Archer"] = CFrame.new(6625, 378, 244),["Female Islander"] = CFrame.new(4692.7939453125, 797.9766845703125, 858.8480224609375),["Venomous Assailant"] = CFrame.new(4902, 670, 39), ["Marine Commodore"] = CFrame.new(2401, 123, -7589),["Marine Rear Admiral"] = CFrame.new(3588, 229, -7085),["Fishman Raider"] = CFrame.new(-10941, 332, -8760),["Fishman Captain"] = CFrame.new(-11035, 332, -9087),["Forest Pirate"] = CFrame.new(-13446, 413, -7760),["Mythological Pirate"] = CFrame.new(-13510, 584, -6987),["Jungle Pirate"] = CFrame.new(-11778, 426, -10592),["Musketeer Pirate"] = CFrame.new(-13282, 496, -9565),["Reborn Skeleton"] = CFrame.new(-8764, 142, 5963),["Living Zombie"] = CFrame.new(-10227, 421, 6161),["Demonic Soul"] = CFrame.new(-9579, 6, 6194),["Posessed Mummy"] = CFrame.new(-9579, 6, 6194),["Peanut Scout"] = CFrame.new(-1993, 187, -10103),["Peanut President"] = CFrame.new(-2215, 159, -10474),["Ice Cream Chef"] = CFrame.new(-877, 118, -11032),["Ice Cream Commander"] = CFrame.new(-877, 118, -11032),["Cookie Crafter"] = CFrame.new(-2021, 38, -12028),["Cake Guard"] = CFrame.new(-2024, 38, -12026),["Baking Staff"] = CFrame.new(-1932, 38, -12848),["Head Baker"] = CFrame.new(-1932, 38, -12848),["Cocoa Warrior"] = CFrame.new(95, 73, -12309),["Chocolate Bar Battler"] = CFrame.new(647, 42, -12401),["Sweet Thief"] = CFrame.new(116, 36, -12478),["Candy Rebel"] = CFrame.new(47, 61, -12889),["Ghost"] = CFrame.new(5251, 5, 1111)}
-local Remotes = {
-    RFJobsRemoteFunction = replicated.Modules.Net["RF/JobsRemoteFunction"], 
-    RFCraft = replicated:WaitForChild("Modules"):WaitForChild("Net"):WaitForChild("RF/Craft")
-}
-EquipWeapon = function(text)
-  if not text then return end
-  if plr.Backpack:FindFirstChild(text) then
-	plr.Character.Humanoid:EquipTool(plr.Backpack:FindFirstChild(text))
-  end
+function ElevateIdentity()
+	pcall(function()
+		local f = setthreadidentity or setidentity or set_thread_identity or (syn and syn.set_thread_identity) or setthreadcontext
+		if f then
+			f(8)
+		end
+	end)
 end
-weaponSc = function(weapon)
-  for __in, v in pairs(plr.Backpack:GetChildren()) do
-    if v:IsA("Tool") then
-      if v.ToolTip == weapon then EquipWeapon(v.Name) end
-    end
-  end
+ElevateIdentity()
+if type(getgenv().limit_type) ~= "function" then
+	getgenv().limit_type = function() end
 end
-local Attack = {}
-Attack.__index = Attack
-Attack.Alive = function(model) if not model then return end local Humanoid = model:FindFirstChild("Humanoid") return Humanoid and Humanoid.Health > 0 end
-Attack.Pos = function(model,dist) return (Root.Position - mode.Position).Magnitude <= dist end
-Attack.Dist = function(model,dist) return (Root.Position - model:FindFirstChild("HumanoidRootPart").Position).Magnitude <= dist end
-Attack.DistH = function(model,dist) return (Root.Position - model:FindFirstChild("HumanoidRootPart").Position).Magnitude > dist end
-Attack.Kill = function(model,Succes)
-  if model and Succes then
-  if not model:GetAttribute("Locked") then model:SetAttribute("Locked",model.HumanoidRootPart.CFrame) end
-  PosMon = model:GetAttribute("Locked").Position
-  BringEnemy()
-  EquipWeapon(_G.SelectWeapon)
-  local Equipped = game.Players.LocalPlayer.Character:FindFirstChildOfClass("Tool")
-  local ToolTip = Equipped.ToolTip
-  if ToolTip == "Blox Fruit" then _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,10,0) * CFrame.Angles(0,math.rad(90),0)) else _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,30,0) * CFrame.Angles(0,math.rad(180),0))end
-  if RandomCFrame then wait(.5)_tp(model.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25)) wait(.5)_tp(model.HumanoidRootPart.CFrame * CFrame.new(25, 30, 0)) wait(.5)_tp(model.HumanoidRootPart.CFrame * CFrame.new(-25, 30 ,0)) wait(.5)_tp(model.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25)) wait(.5)_tp(model.HumanoidRootPart.CFrame * CFrame.new(-25, 30, 0))end
-  end
-end
-Attack.Kill2 = function(model,Succes)
-  if model and Succes then
-  if not model:GetAttribute("Locked") then model:SetAttribute("Locked",model.HumanoidRootPart.CFrame) end
-  PosMon = model:GetAttribute("Locked").Position
-  BringEnemy()
-  EquipWeapon(_G.SelectWeapon)
-  local Equipped = game.Players.LocalPlayer.Character:FindFirstChildOfClass("Tool")
-  local ToolTip = Equipped.ToolTip
-  if ToolTip == "Blox Fruit" then _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,10,0) * CFrame.Angles(0,math.rad(90),0)) else _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,30,8) * CFrame.Angles(0,math.rad(180),0))end
-  if RandomCFrame then wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25)) wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(25, 30, 0)) wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(-25, 30 ,0)) wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25)) wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(-25, 30, 0))end
-  end
-end
-Attack.KillSea = function(model,Succes)
-  if model and Succes then
-  if not model:GetAttribute("Locked") then model:SetAttribute("Locked",model.HumanoidRootPart.CFrame) end
-  PosMon = model:GetAttribute("Locked").Position
-  BringEnemy()
-  EquipWeapon(_G.SelectWeapon)
-  local Equipped = game.Players.LocalPlayer.Character:FindFirstChildOfClass("Tool")
-  local ToolTip = Equipped.ToolTip
-  if ToolTip == "Blox Fruit" then _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,10,0) * CFrame.Angles(0,math.rad(90),0)) else notween(model.HumanoidRootPart.CFrame * CFrame.new(0,50,8)) wait(.85)notween(model.HumanoidRootPart.CFrame * CFrame.new(0,400,0)) wait(1)end
-  end
-end
-Attack.Sword = function(model,Succes)
-  if model and Succes then
-  if not model:GetAttribute("Locked") then model:SetAttribute("Locked",model.HumanoidRootPart.CFrame) end
-  PosMon = model:GetAttribute("Locked").Position
-  BringEnemy()
-  weaponSc("Sword")
-  _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,30,0))
-  if RandomCFrame then wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25)) wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(25, 30, 0)) wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(-25, 30 ,0)) wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(0, 30, 25)) wait(0.1)_tp(model.HumanoidRootPart.CFrame * CFrame.new(-25, 30, 0))end
-  end
-end
-Attack.Mas = function(model,Succes)
-  if model and Succes then
-  if not model:GetAttribute("Locked") then model:SetAttribute("Locked",model.HumanoidRootPart.CFrame) end
-  PosMon = model:GetAttribute("Locked").Position
-  BringEnemy()
-    if model.Humanoid.Health <= HealthM then
-      _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,20,0))
-      Useskills("Blox Fruit","Z")
-      Useskills("Blox Fruit","X")
-      Useskills("Blox Fruit","C")
-    else
-      weaponSc("Melee")
-      _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,30,0))
-    end
-  end
-end
-Attack.Masgun = function(model,Succes)
-  if model and Succes then
-  if not model:GetAttribute("Locked") then model:SetAttribute("Locked",model.HumanoidRootPart.CFrame) end
-  PosMon = model:GetAttribute("Locked").Position
-  BringEnemy()
-    if model.Humanoid.Health <= HealthM then
-      _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,35,8))
-      Useskills("Gun","Z")
-      Useskills("Gun","X")
-    else
-      weaponSc("Melee")
-      _tp(model.HumanoidRootPart.CFrame * CFrame.new(0,30,0))
-    end
-  end
-end
-statsSetings = function(Num, value)
-  if Num == "Melee" then
-    if plr.Data.Points.Value ~= 0 then
-      replicated.Remotes.CommF_:InvokeServer("AddPoint","Melee",value)
-    end
-  elseif Num == "Defense" then
-    if plr.Data.Points.Value ~= 0 then
-      replicated.Remotes.CommF_:InvokeServer("AddPoint","Defense",value)
-    end
-  elseif Num == "Sword" then
-    if plr.Data.Points.Value ~= 0 then
-      replicated.Remotes.CommF_:InvokeServer("AddPoint","Sword",value)
-    end
-  elseif Num == "Gun" then
-    if plr.Data.Points.Value ~= 0 then
-      replicated.Remotes.CommF_:InvokeServer("AddPoint","Gun",value)
-    end
-  elseif Num == "Devil" then
-    if plr.Data.Points.Value ~= 0 then
-      replicated.Remotes.CommF_:InvokeServer("AddPoint","Demon Fruit",value)
-    end
-  end
-end
-BringEnemy = function(Mon)
-    if not _B then return end
-    if not Mon then 
-        -- Tự động tìm mob nếu không có Mon
-        local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-        if not hrp then return end
-        
-        local closestDist = math.huge
-        for _, enemy in ipairs(workspace.Enemies:GetChildren()) do
-            local hum = enemy:FindFirstChildOfClass("Humanoid")
-            local root = enemy:FindFirstChild("HumanoidRootPart")
-            if hum and root and hum.Health > 0 then
-                local dist = (root.Position - hrp.Position).Magnitude
-                if dist < closestDist then
-                    closestDist = dist
-                    Mon = enemy
-                end
-            end
-        end
-        if not Mon then return end
-    end
-    
-    local AreaMob = false
-    
-    local function Mobs(enemy)
-        local hum = enemy:FindFirstChildOfClass("Humanoid")
-        local root = enemy:FindFirstChild("HumanoidRootPart")
-        return hum and root and hum.Health > 0, root, hum
-    end
-
-    local function Network(part)
-        if isnetworkowner then
-            return isnetworkowner(part)
-        end
-        return part.ReceiveAge == 0 and not part.Anchored and part.Velocity.Magnitude > 0
-    end
-    
-    pcall(function()
-        -- Tăng simulation radius
-        if sethiddenproperty then 
-            sethiddenproperty(plr, "SimulationRadius", math.huge)
-        end
-        
-        local targetPos = Mon.HumanoidRootPart.Position
-        
-        for _, v in ipairs(workspace.Enemies:GetChildren()) do
-            if v ~= Mon then
-                local alive, root, hum = Mobs(v)
-                if alive and v.Name == Mon.Name then
-                    local distance = (root.Position - targetPos).Magnitude
-                    if distance <= 3000 then
-                        -- Tạo BodyVelocity để giữ mob
-                        local bv = root:FindFirstChild("BodyVelocity")
-                        if not bv then
-                            bv = Instance.new("BodyVelocity")
-                            bv.Name = "BodyVelocity"
-                            bv.MaxForce = Vector3.new(1e9, 1e9, 1e9)
-                            bv.Velocity = Vector3.zero
-                            bv.Parent = root
-                        end
-                        
-                        if distance <= 10 then
-                            AreaMob = true
-                        end
-                        
-                        -- Kéo mob lại nếu là network owner và chưa ở gần
-                        if not AreaMob and Network(root) then
-                            root.CFrame = CFrame.new(targetPos)
-                        end
-                        
-                        -- Tắt va chạm và ngăn di chuyển
-                        root.CanCollide = false
-                        hum.WalkSpeed = 0
-                        hum.JumpPower = 0
-                    end
-                end
-            end
-        end
-        
-        -- Xử lý mob chính
-        if Mon and Mon:FindFirstChild("HumanoidRootPart") then
-            Mon.HumanoidRootPart.CanCollide = false
-            Mon.Humanoid.WalkSpeed = 0
-            Mon.Humanoid.JumpPower = 0
-        end
-    end)
-end
-Useskills = function(weapon, skill)
-  if weapon == "Melee" then
-    weaponSc("Melee")
-    if skill == "Z" then
-      vim1:SendKeyEvent(true, "Z", false, game);
-      vim1:SendKeyEvent(false, "Z", false, game);
-    elseif skill == "X" then
-      vim1:SendKeyEvent(true, "X", false, game);
-      vim1:SendKeyEvent(false, "X", false, game);
-    elseif skill == "C" then
-      vim1:SendKeyEvent(true, "C", false, game);
-      vim1:SendKeyEvent(false, "C", false, game);
-    end
-  elseif weapon == "Sword" then
-    weaponSc("Sword")
-    if skill == "Z" then
-      vim1:SendKeyEvent(true, "Z", false, game);
-      vim1:SendKeyEvent(false, "Z", false, game);
-    elseif skill == "X" then
-      vim1:SendKeyEvent(true, "X", false, game);
-      vim1:SendKeyEvent(false, "X", false, game);
-    end
-  elseif weapon == "Blox Fruit" then
-    weaponSc("Blox Fruit")
-    if skill == "Z" then
-      vim1:SendKeyEvent(true, "Z", false, game);
-      vim1:SendKeyEvent(false, "Z", false, game);
-    elseif skill == "X" then
-      vim1:SendKeyEvent(true, "X", false, game);
-      vim1:SendKeyEvent(false, "X", false, game);
-    elseif skill == "C" then
-      vim1:SendKeyEvent(true, "C", false, game);
-      vim1:SendKeyEvent(false, "C", false, game);        
-    elseif skill == "V" then
-      vim1:SendKeyEvent(true, "V", false, game);
-      vim1:SendKeyEvent(false, "V", false, game);
-    end
-  elseif weapon == "Gun" then
-    weaponSc("Gun")
-    if skill == "Z" then
-      vim1:SendKeyEvent(true, "Z", false, game);
-      vim1:SendKeyEvent(false, "Z", false, game);
-    elseif skill == "X" then
-      vim1:SendKeyEvent(true, "X", false, game);
-      vim1:SendKeyEvent(false, "X", false, game);
-    end
-  end
-  if weapon == "nil" and skill == "Y" then
-    vim1:SendKeyEvent(true, "Y", false, game);
-    vim1:SendKeyEvent(false, "Y", false, game);
-  end
-end
-local gg = getrawmetatable(game)
-local old = gg.__namecall
-setreadonly(gg, false)
-gg.__namecall = newcclosure(function(...)
-  local method = getnamecallmethod()
-  local args = {...}    
-    if tostring(method) == "FireServer" then
-      if tostring(args[1]) == "RemoteEvent" then
-        if tostring(args[2]) ~= "true" and tostring(args[2]) ~= "false" then
-          if (_G.FarmMastery_G and not SoulGuitar) or (_G.FarmMastery_Dev) or (_G.FarmBlazeEM) or (_G.Prehis_Skills) or (_G.SeaBeast1 or _G.FishBoat or _G.PGB or _G.Leviathan1 or _G.Complete_Trials) or (_G.AimMethod and ABmethod == "Aim Player") or (_G.AimMethod and ABmethod == "Nearest Aim") then
-            args[2] = MousePos
-            return old(unpack(args))
-          end
-        end
-      end
-    end
-  return old(...)
+getgenv().__BF_TELEPORTING = false
+local __streamOrig = {}
+pcall(function()
+	__streamOrig.min = workspace.StreamingMinRadius
+	__streamOrig.target = workspace.StreamingTargetRadius
 end)
-GetConnectionEnemies = function(a)
-  for i,v in pairs(replicated:GetChildren()) do
-    if v:IsA("Model") and  ((typeof(a) == "table" and table.find(a, v.Name)) or v.Name == a) and v:FindFirstChild("Humanoid") and v.Humanoid.Health > 0 then
-      return v
-    end
-  end
-  for i,v in next,game.Workspace.Enemies:GetChildren() do
-    if v:IsA("Model") and ((typeof(a) == "table" and table.find(a, v.Name)) or v.Name == a)  and v:FindFirstChild("Humanoid") and v.Humanoid.Health > 0 then
-      return v
-    end
-  end
+task.spawn(function()
+	local lp = game.Players.LocalPlayer
+	repeat
+		task.wait(1)
+	until lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+	task.wait(15)
+	if getgenv().__BF_TELEPORTING then
+		return
+	end
+	pcall(function()
+		workspace.StreamingMinRadius = 4000
+		workspace.StreamingTargetRadius = 6000
+	end)
+end)
+pcall(function()
+	game.Players.LocalPlayer.OnTeleport:Connect(function()
+		getgenv().__BF_TELEPORTING = true
+		pcall(function()
+			if __streamOrig.min then
+				workspace.StreamingMinRadius = __streamOrig.min
+			end
+			if __streamOrig.target then
+				workspace.StreamingTargetRadius = __streamOrig.target
+			end
+		end)
+	end)
+end)
+task.spawn(function()
+	local env = getgenv()
+	local need = {
+		"getconnections", "fireclickdetector", "fireproximityprompt", "firetouchinterest", "newcclosure",
+		"getrawmetatable", "getnamecallmethod", "setclipboard", "isfolder", "makefolder", "writefile",
+		"readfile", "delfile", "sethiddenproperty", "getupvalues", "getupvalue", "setupvalue",
+		"queue_on_teleport", "getnilinstances", "Drawing", "hookmetamethod", "request",
+	}
+	local miss = {}
+	for _, n in ipairs(need) do
+		if env[n] == nil then
+			table.insert(miss, n)
+		end
+	end
+	if not (env.setthreadidentity or env.setidentity or env.set_thread_identity) then
+		table.insert(miss, "setthreadidentity")
+	end
+	local ok, name = pcall(function()
+		return identifyexecutor and identifyexecutor() or "unknown"
+	end)
+	print("[BananaFix] executor:", ok and name or "unknown", "| thieu ham:", #miss > 0 and table.concat(miss, ", ") or "khong")
+end)
+local function uiStub()
+	return setmetatable({}, {
+		__index = function()
+			return function() end
+		end,
+		__call = function() end,
+	})
 end
-LowCpu = function()
-  local decalsyeeted = true
-  local g = game
-  local w = g.Workspace
-  local l = g.Lighting
-  local t = w.Terrain
-  t.WaterWaveSize = 0
-  t.WaterWaveSpeed = 0
-  t.WaterReflectance = 0
-  t.WaterTransparency = 0
-  l.GlobalShadows = false
-  l.FogEnd = 9e9
-  l.Brightness = 0
-  settings().Rendering.QualityLevel = "Level01"
-  for i, v in pairs(g:GetDescendants()) do
-    if v:IsA("Part") or v:IsA("Union") or v:IsA("CornerWedgePart") or v:IsA("TrussPart") then
-      v.Material = "Plastic"
-      v.Reflectance = 0
-    elseif v:IsA("Decal") or v:IsA("Texture") and decalsyeeted then
-      v.Transparency = 1
-    elseif v:IsA("ParticleEmitter") or v:IsA("Trail") then
-      v.Lifetime = NumberRange.new(0)
-    elseif v:IsA("Explosion") then
-      v.BlastPressure = 1
-      v.BlastRadius = 1
-    elseif v:IsA("Fire") or v:IsA("SpotLight") or v:IsA("Smoke") or v:IsA("Sparkles") then
-      v.Enabled = false
-    elseif v:IsA("MeshPart") then
-      v.Material = "Plastic"
-      v.Reflectance = 0
-      v.TextureID = 10385902758728957
-    end
-  end
-  for i, e in pairs(l:GetChildren()) do
-    if e:IsA("BlurEffect") or e:IsA("SunRaysEffect") or e:IsA("ColorCorrectionEffect") or e:IsA("BloomEffect") or e:IsA("DepthOfFieldEffect") then
-      e.Enabled = false
-    end
-  end
+local function guardUI(obj, label)
+	if type(obj) ~= "table" then
+		return obj
+	end
+	return setmetatable({}, {
+		__index = function(_, k)
+			local v = obj[k]
+			if type(v) ~= "function" then
+				return v
+			end
+			return function(...)
+				local res = table.pack(pcall(v, ...))
+				if not res[1] then
+					ElevateIdentity()
+					res = table.pack(pcall(v, ...))
+				end
+				if not res[1] then
+					warn(("[BananaFix] %s.%s failed: %s"):format(label, tostring(k), tostring(res[2])))
+					return uiStub()
+				end
+				return guardUI(res[2], label .. "." .. tostring(k)), unpack(res, 3, res.n)
+			end
+		end,
+		__newindex = function(_, k, v)
+			obj[k] = v
+		end,
+	})
 end
-CheckF = function()
-  if GetBP("Dragon-Dragon") or GetBP("Gas-Gas") or GetBP("Yeti-Yeti") or GetBP("Kitsune-Kitsune") or GetBP("T-Rex-T-Rex") then return true end
+local function readText(inst)
+	if not inst then
+		return nil
+	end
+	if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
+		return inst.Text ~= "" and inst.Text or nil
+	end
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("TextLabel") and d.Text ~= "" then
+			return d.Text
+		end
+	end
+	return nil
 end
-CheckBoat = function()
-  for i, v in pairs(workspace.Boats:GetChildren()) do
-    if tostring(v.Owner.Value) == tostring(plr.Name) then
-      return v    
-end;
-  end;
-  return false
-end;
-CheckEnemiesBoat = function()
-  for _,v in pairs(workspace.Enemies:GetChildren()) do
-    if (v.Name == "FishBoat") and v:FindFirstChild("Health").Value > 0 then
-      return true    
-end;
-  end;
-  return false
-end;
-CheckPirateGrandBrigade = function()
-  for _,v in pairs(workspace.Enemies:GetChildren()) do
-    if (v.Name == "PirateGrandBrigade" or v.Name == "PirateBrigade") and v:FindFirstChild("Health").Value > 0 then
-      return true
-    end
-  end
-  return false
+local function getHudQuestWindow(pg)
+	local ok, w = pcall(function()
+		return pg.HUDRoot.Root.HUD.CoreSafeArea.QuestWindow
+	end)
+	if not ok or not w then
+		return nil
+	end
+	local on = true
+	if w:IsA("GuiObject") then
+		on = w.Visible
+	elseif w:IsA("ScreenGui") then
+		on = w.Enabled
+	end
+	return on and w or nil
 end
-CheckShark = function()
-  for _,v in pairs(workspace.Enemies:GetChildren()) do
-    if v.Name == "Shark" and Attack.Alive(v) then
-      return true    
-end;
-  end;
-  return false
-end;
-CheckTerrorShark = function()
-  for _,v in pairs(workspace.Enemies:GetChildren()) do
-    if v.Name == "Terrorshark" and Attack.Alive(v) then
-      return true    
-end;
-  end;
+function GetQuestTitle()
+	local lp = game:GetService("Players").LocalPlayer
+	local pg = lp and lp:FindFirstChild("PlayerGui")
+	if not pg then
+		return nil
+	end
+	local main = pg:FindFirstChild("Main") or pg:FindFirstChild("Main (minimal)")
+	local q = main and main:FindFirstChild("Quest")
+	if q and q.Visible then
+		local c = q:FindFirstChild("Container")
+		local qt = c and c:FindFirstChild("QuestTitle")
+		local txt = readText(qt and qt:FindFirstChild("Title"))
+		if txt then
+			return txt
+		end
+	end
+	local tr = pg:FindFirstChild("TrackedQuestFrame")
+	if tr then
+		local on = (tr:IsA("ScreenGui") and tr.Enabled) or (tr:IsA("GuiObject") and tr.Visible)
+		local fr = tr:FindFirstChild("Frame")
+		if on and fr and fr.Visible then
+			return readText(fr:FindFirstChild("header"))
+		end
+	end
+	local hq = getHudQuestWindow(pg)
+	if hq then
+		local txt = readText(hq)
+		if txt then
+			return txt
+		end
+	end
+	return nil
+end
+local _rawHasQuest = function()
+	return GetQuestTitle() ~= nil
+end
+local _questSeenUntil = 0
+function HasQuest()
+	if _rawHasQuest() then
+		_questSeenUntil = tick() + 1
+		return true
+	end
+	return tick() < _questSeenUntil
+end
+local function collectText(root)
+	local out = {}
+	if not root then
+		return out
+	end
+	local function add(i)
+		if (i:IsA("TextLabel") or i:IsA("TextButton") or i:IsA("TextBox")) and i.Text ~= "" then
+			out[#out + 1] = i.Text
+		end
+	end
+	add(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		add(d)
+	end
+	return out
+end
+function GetQuestText()
+	local lp = game:GetService("Players").LocalPlayer
+	local pg = lp and lp:FindFirstChild("PlayerGui")
+	if not pg then
+		return ""
+	end
+	local parts = {}
+	local main = pg:FindFirstChild("Main") or pg:FindFirstChild("Main (minimal)")
+	local q = main and main:FindFirstChild("Quest")
+	if q and q.Visible then
+		for _, t in ipairs(collectText(q)) do
+			parts[#parts + 1] = t
+		end
+	end
+	local tr = pg:FindFirstChild("TrackedQuestFrame")
+	if tr then
+		local on = (tr:IsA("ScreenGui") and tr.Enabled) or (tr:IsA("GuiObject") and tr.Visible)
+		if on then
+			for _, t in ipairs(collectText(tr)) do
+				parts[#parts + 1] = t
+			end
+		end
+	end
+	local hq = getHudQuestWindow(pg)
+	if hq then
+		for _, t in ipairs(collectText(hq)) do
+			parts[#parts + 1] = t
+		end
+	end
+	return table.concat(parts, " | ")
+end
+function QuestHas(name)
+	if not name then
+		return false
+	end
+	name = tostring(name):lower()
+	if GetQuestText():lower():find(name, 1, true) then
+		return true
+	end
+	if GetQuestTitle() and GetQuestTitle():lower():find(name, 1, true) then
+		return true
+	end
+	return false
+end
+local _lastEliteTake = 0
+function EnsureEliteQuest(name)
+	if QuestHas(name) then
+		return true
+	end
+	if tick() - _lastEliteTake < 6 then
+		return true
+	end
+	_lastEliteTake = tick()
+	local CF = game:GetService("ReplicatedStorage").Remotes.CommF_
+	pcall(function()
+		if HasQuest() then
+			CF:InvokeServer("AbandonQuest")
+		end
+		CF:InvokeServer("EliteHunter")
+	end)
+	task.wait(1)
+	return QuestHas(name)
+end
+Settings = {}
+HttpService = game:GetService("HttpService")
+FolderName = "Banana Cat Hub"
+SaveFileNameGame = "-BloxFruitBNNC.json"
+SaveFileName = game.Players.LocalPlayer.Name .. SaveFileNameGame
+function SaveSettings(b, t, A)
+	if A ~= nil then
+		Settings[b] = Settings[b] or {}
+		Settings[b][t] = A
+	elseif b ~= nil then
+		Settings[b] = t
+	end
+	if not isfolder(FolderName) then
+		makefolder(FolderName)
+	end
+	writefile(FolderName .. "/" .. SaveFileName, HttpService:JSONEncode(Settings))
+end
+if getgenv().Config then
+	Settings = getgenv().Config
+	SaveSettings()
+end
+function ReadSetting(tries)
+	tries = tries or 0
+	local b, t = pcall(function()
+		if not isfolder(FolderName) then
+			makefolder(FolderName)
+		end
+		return HttpService:JSONDecode(readfile(FolderName .. "/" .. SaveFileName))
+	end)
+	if b and type(t) == "table" then
+		return t
+	else
+		if tries >= 3 then
+			return {}
+		end
+		SaveSettings()
+		return ReadSetting(tries + 1)
+	end
+end
+Settings = ReadSetting()
+getgenv().Settings = Settings
+BuyMeleeSecretForce = false
+function IsSecretQuestOn()
+	return (Settings and Settings["Auto Secret Quest"]) or BuyMeleeSecretForce
+end
+function IsRepairHold()
+	if not (Settings and Settings["Auto Repair Ur Ship"]) then
+		return false
+	end
+	if tick() >= (getgenv().RepairShipHoldUntil or 0) then
+		return false
+	end
+	local c = game:GetService("Players").LocalPlayer.Character
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and not hum.Sit
+end
+function BuddhaFarmOn()
+	return Settings ~= nil
+		and Settings["Use Buddha with farming"] == true
+		and getgenv().FarmingTabActive == true
+		and tick() - (getgenv().BuddhaBossAt or 0) > 1.5
+		and not getgenv().BuddhaRemoteHold
+end
+function TRexAuraOn()
+	return Settings ~= nil and Settings["Aura T-rex"] == true
+end
+function FruitFarmY()
+	return 20
+end
+function BuddhaFarmY()
+	if TRexAuraOn() then
+		return 20
+	end
+	local ch = t and (workspace:FindFirstChild("Characters") and workspace.Characters:FindFirstChild(t.Name) or t.Character)
+	if ch then
+		if ch:FindFirstChild("FakeHead") then
+			return 30
+		end
+		local bc = ch:FindFirstChild("Body Colors")
+		if bc then
+			local ok, yellow = pcall(function()
+				local function isYellow(c)
+					return typeof(c) == "Color3"
+						and math.floor(c.R * 255 + 0.5) == 255
+						and math.floor(c.G * 255 + 0.5) == 255
+						and math.floor(c.B * 255 + 0.5) == 0
+				end
+				return isYellow(bc.HeadColor3) and isYellow(bc.TorsoColor3)
+					and isYellow(bc.LeftArmColor3) and isYellow(bc.RightArmColor3)
+					and isYellow(bc.LeftLegColor3) and isYellow(bc.RightLegColor3)
+			end)
+			if ok and yellow then
+				return 20
+			end
+		end
+	end
+	return BuddhaFarmOn() and 30 or 20
+end
+-- Vi tri dung farm theo toa do the gioi: X/Z = X/Z cua mob, Y = Y that cua mob + yOffset
+function FarmCF(root, yOffset)
+	local p = root.Position
+	if Settings and Settings["Jitter Farm"] ~= false then
+		local s = tonumber(Settings["Jitter Strength"]) or 2
+		p = p + Vector3.new((math.random() - 0.5) * 2 * s, (math.random() - 0.5) * s, (math.random() - 0.5) * 2 * s)
+	end
+	return CFrame.new(p.X, p.Y + yOffset, p.Z)
+end
+function BuddhaOffBeforeRemote(keepAlive)
+	local f = getgenv().BuddhaOffForRemote
+	if f then
+		pcall(f, keepAlive)
+	end
+end
+function PrepareMultiSelectList(b, t, A)
+	local a = {}
+	for s in pairs(b) do
+		local b = t and t[s]
+		if b == nil then
+			a[s] = A and true or false
+		else
+			a[s] = b
+		end
+	end
+	return a
+end
+function EnsureAllTrueDefaults(b, t)
+	if type(Settings[b]) ~= "table" then
+		Settings[b] = {}
+	end
+	local A = false
+	for a, a in ipairs(t) do
+		if Settings[b][a] == nil then
+			Settings[b][a] = true
+			A = true
+		end
+	end
+	if A then
+		for t, A in pairs(Settings[b]) do
+			SaveSettings(b, t, A)
+		end
+	end
+end
+repeat
+	wait()
+until game:FindFirstChild("CoreGui")
+do
+	local tw = tick()
+	repeat
+		wait()
+	until not game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("LoadingScreen") or tick() - tw > 60
+	tw = tick()
+	repeat
+		wait()
+	until game:IsLoaded() and (game.Players.LocalPlayer:FindFirstChild("DataLoaded")) or tick() - tw > 90
+end
+function FireButton(b)
+	b.Selectable = true
+	game:GetService("GuiService").SelectedObject = b
+	game:GetService("VirtualInputManager"):SendKeyEvent(true, "Return", false, b)
+	game:GetService("VirtualInputManager"):SendKeyEvent(false, "Return", false, b)
+	b.Activated:Connect(function()
+		game:GetService("GuiService").SelectedObject = nil
+	end)
+end
+local function HasTeam()
+	local t = game:GetService("Players").LocalPlayer.Team
+	return t ~= nil and (t.Name == "Pirates" or t.Name == "Marines")
+end
+do
+	local t0 = tick()
+	repeat
+		wait(0.25)
+	until HasTeam() or tick() - t0 > 1
+end
+if not HasTeam() then
+	local tMain = tick()
+	repeat
+		wait()
+	until game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main (minimal)")
+		or (game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main"))
+		or tick() - tMain > 30
+	local b = game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main (minimal)")
+		or (game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main"))
+		or Instance.new("Folder")
+	local waitUI = tick()
+	repeat
+		wait()
+	until b:FindFirstChild("ChooseTeam") or HasTeam() or tick() - waitUI > 15
+	local tTeam = tick()
+	repeat
+		task.wait()
+		pcall(function()
+			local choose = b:FindFirstChild("ChooseTeam")
+			if choose and not HasTeam() then
+				local isPirate = Settings["Select Team"] == "Pirate"
+				FireButton(choose.Container[isPirate and "Pirates" or "Marines"].Frame.TextButton)
+				wait(1)
+			end
+		end)
+	until HasTeam() or not b.Parent or not b:FindFirstChild("ChooseTeam") or not b.ChooseTeam.Visible or tick() - tTeam > 25
+	if not HasTeam() then
+		pcall(function()
+			local isPirate = Settings["Select Team"] == "Pirate"
+			game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("SetTeam", isPirate and "Pirates" or "Marines")
+		end)
+		local t1 = tick()
+		repeat
+			wait(0.25)
+		until HasTeam() or tick() - t1 > 5
+	end
+	game:GetService("GuiService").SelectedObject = nil
+end
+repeat
+	wait()
+until game:IsLoaded() and game.Players.LocalPlayer
+repeat
+	wait()
+until game:FindFirstChild("CoreGui")
+getgenv().ExploitReq = (syn and syn.request)
+	or (identifyexecutor and identifyexecutor() == "Fluxus" and request)
+	or http_request
+	or (http and http.request)
+	or request
+	or requests
+getgenv().request = getgenv().request or getgenv().ExploitReq
+getgenv().CheckPlaceId = game.PlaceId == 100117331123089 and 100117331123089 or 7449423635
+getgenv().CheckPlaceId2 = game.PlaceId == 4442272183 and 4442272183 or 79091703265657
+getgenv().CheckPlaceId3 = game.PlaceId == 2753915549 and 2753915549 or 85211729168715
+getgenv().LoadScript = true
+getgenv().LoadScriptJob = game.JobId
+getgenv().LoadScriptAt = tick()
+local t = game.Players.LocalPlayer
+getgenv().getupvalue = debug.getupvalue
+getgenv().getupvalues = debug.getupvalues
+wOrigin = game:GetService("Workspace"):WaitForChild("_WorldOrigin")
+CommF = game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("CommF_")
+vu = game:GetService("VirtualUser")
+getgenv().__BF_Track(game:GetService("Players").LocalPlayer.Idled:Connect(function()
+	vu:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+	wait(1)
+	vu:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+end))
+function BF_LoadUILibrary()
+	local URL = "https://raw.githubusercontent.com/newredzv3/Library/refs/heads/main/Redz-V5-remake/main.luau"
+	local CACHE = "Banana Cat Hub/redz_lib_cache.lua"
+	local lastErr = "unknown"
+	local function build(src)
+		if type(src) ~= "string" or #src < 200 then
+			lastErr = "empty/short response"
+			return nil
+		end
+		local head = src:sub(1, 300):lower()
+		if head:find("<!doctype", 1, true) or head:find("<html", 1, true) then
+			lastErr = "html response (rate limit / challenge)"
+			return nil
+		end
+		local fn, cerr = loadstring(src)
+		if not fn then
+			lastErr = "compile: " .. tostring(cerr)
+			return nil
+		end
+		local ok, lib = pcall(fn)
+		if ok and lib then
+			return lib
+		end
+		lastErr = "run: " .. tostring(lib)
+		return nil
+	end
+	for attempt = 1, 6 do
+		
